@@ -23,6 +23,7 @@ const {useState,useRef,useEffect,useCallback,useMemo}=React;
 const uid=()=>Math.random().toString(36).slice(2,10);
 const pick=arr=>arr[Math.floor(Math.random()*arr.length)];
 
+// ─── Icons ────────────────────────────────────────────────────────────────────
 function IPlus(){return<svg width={14} height={14} fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M12 5v14M5 12h14"/></svg>}
 function ITrash(){return<svg width={14} height={14} fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6M10 11v6M14 11v6M9 6V4h6v2"/></svg>}
 function ICopy(){return<svg width={14} height={14} fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>}
@@ -47,20 +48,31 @@ function IFile(){return<svg width={14} height={14} fill="none" stroke="currentCo
 function IShield(){return<svg width={14} height={14} fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>}
 function ISpinner(){return<svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83" strokeLinecap="round"><animateTransform attributeName="transform" type="rotate" from="0 12 12" to="360 12 12" dur="0.8s" repeatCount="indefinite"/></path></svg>}
 
+// ─── Storage ──────────────────────────────────────────────────────────────────
+const SK_WORLD="lsd-world-v1", SK_STORY="lsd-story-v1";
+const saveWorld=(themeId,data,scene,apiProvider)=>{try{localStorage.setItem(SK_WORLD,JSON.stringify({themeId,data,scene,apiProvider}));}catch{}};
+const loadWorld=()=>{try{const s=localStorage.getItem(SK_WORLD);return s?JSON.parse(s):null;}catch{return null;}};
+const saveStory=msgs=>{try{localStorage.setItem(SK_STORY,JSON.stringify(msgs));}catch{}};
+const loadStory=()=>{try{const s=localStorage.getItem(SK_STORY);return s?JSON.parse(s):[];}catch{return[];}};
+const clearStory=()=>{try{localStorage.removeItem(SK_STORY);}catch{}};
+const clearAll=()=>{try{localStorage.removeItem(SK_WORLD);localStorage.removeItem(SK_STORY);}catch{}};
+
+// ─── Constants ────────────────────────────────────────────────────────────────
 const COMBAT_LABEL={fable:"Combat Style",masseffect:"Combat & Tactics",cyberpunk:"Combat Style",reality:"Conflict Style",witcher:"Combat Style",rdr:"Fighting Style",lastofus:"Survival Combat",disco:"Confrontation Style",custom:"Conflict Style"};
-const API_PROVIDERS=[{id:"anthropic",label:"Claude (Anthropic)",desc:"Best for nuanced character behavior and restraint."},{id:"venice",label:"Venice AI",desc:"No content filtering. Full creative range."},{id:"openai",label:"OpenAI (GPT-4o)",desc:"Cinematic, fast, widely supported."}];
-const MODERATION_LEVELS=[{id:"safe",label:"Safe",emoji:"🟢",desc:"Consequences implied, violence and intimacy off-screen."},{id:"moderate",label:"Moderate",emoji:"🟡",desc:"Some intensity shown directly. Nothing graphic. Default."},{id:"mature",label:"Mature",emoji:"🔴",desc:"Full detail, no softening. Consequences shown directly."}];
-const MODERATION_PROMPTS={safe:"Content level: SAFE. Keep all violence and intimacy off-screen. Fade to black. Consequences implied.",moderate:"Content level: MODERATE. Show tension and consequence directly but avoid graphic detail.",mature:"Content level: MATURE. No softening. Show violence, loss, and consequences with full weight."};
+const API_PROVIDERS=[{id:"anthropic",label:"Claude (Anthropic)",desc:"Best instruction following. Keeps NPCs independent."},{id:"venice",label:"Venice AI",desc:"No content filtering. Full creative range."},{id:"openai",label:"OpenAI (GPT-4o)",desc:"Cinematic and fast."}];
+const MODERATION_LEVELS=[{id:"safe",label:"Safe",emoji:"🟢",desc:"Consequences implied, violence off-screen."},{id:"moderate",label:"Moderate",emoji:"🟡",desc:"Intensity shown directly. Nothing graphic."},{id:"mature",label:"Mature",emoji:"🔴",desc:"Full detail, no softening."}];
+const MODERATION_PROMPTS={safe:"Content level: SAFE. Keep all violence and intimacy off-screen. Consequences implied.",moderate:"Content level: MODERATE. Show tension and consequence directly but avoid graphic detail.",mature:"Content level: MATURE. No softening. Show violence, loss, and consequences with full weight."};
 const SCENE_DEFAULT={locationId:"",npcIds:[],mood:"Neutral",pressure:"",objective:"",recentContext:"",outputStyle:"2-3 paragraphs, immersive, grounded, no forced outcomes"};
 const TEXTAREA_FIELDS=new Set(["description","personality","goal","fear","relationship","hiddenTension","notes","consequence","event","stakes","socialRules","secrets","affectedPeople","backstory","combatStyle"]);
 const DEFAULT_API={provider:"anthropic",apiKey:""};
 
-const makeDefault=theme=>({
-  world:theme?{...theme.world,fileName:"",fileContent:""}:{title:"Story Build",tone:"Grounded realism.",rules:"Player controls only their character.",pacing:"Scenes move with weight.",fileName:"",fileContent:""},
+const makeDefault=t=>({
+  world:t?{...t.world,fileName:"",fileContent:""}:{title:"Story Build",tone:"Grounded realism.",rules:"Player controls only their character.",pacing:"Scenes move with weight.",fileName:"",fileContent:""},
   player:{name:"",age:"",role:"",visibleTraits:"",strengths:"",flaws:"",hiddenWeight:"",wants:"",needs:"",backstory:"",combatStyle:"",fileName:"",fileContent:""},
   npcs:[],locations:[],relationships:[],reputation:[],timeline:[],threads:[],secrets:[],moderation:"moderate"
 });
 
+// ─── Themes ───────────────────────────────────────────────────────────────────
 const THEMES=[
   {id:"fable",label:"Fable / Baldur's Gate",tag:"Fantasy · Magic · Moral Weight",desc:"Ancient magic, divine stakes, choices that echo through kingdoms.",emoji:"⚔️",world:{title:"The Shattered Realm",tone:"Epic fantasy grounded in personal stakes. Magic exists but costs something.",rules:"The world does not bend to the hero. NPCs have their own quests. Morality is contested.",pacing:"Let scenes breathe. Campfire conversations matter as much as combat."},data:{npcNames:["Mireth Ashvale","Corvan the Unbroken","Sister Idun","Thalos Greymoor","Fennick","Lady Seravane","Brother Osric","Zyla of the Fens"],npcRoles:["Disgraced court mage","Mercenary with a code","Temple healer hiding heresy","Warlord seeking redemption","Thief who knows too much","Noblewoman playing both sides","Monk who lost his faith","Swamp witch"],npcPersonalities:["Dry, precise, privately terrified","Loud loyalty masking a wound","Gentle until threatened","Controlled rage beneath formal courtesy","Charming deflection","Warm facade over cold calculation","Gentle unresolved grief","Feral patience"],npcGoals:["Recover the spell that destroyed her reputation","Die with enough honor","Keep her congregation alive","Find the son he abandoned","Steal the one thing that clears his name","Control who sits the throne","Prove the gods are silent","Outlive every faction"],npcFears:["Magic comes back wrong","His code is just pride","Her god knows what she did","His son became what he fought","Someone sees through him","She genuinely cares about someone","He is right about the gods","Something young makes her feel again"],locationNames:["The Thorngate Inn","Ashfall Citadel","The Drowned Market","Greymoor Pass","The Oracle's Ruin","Emberfeld Village","The Vault Below","Saltwatch Cliffs"],locationTypes:["Crossroads tavern","Occupied fortress","Flooded undercity bazaar","Mountain passage","Collapsed temple","Farming settlement","Ancient archive","Coastal watchtower"],threadTitles:["The Missing Conscripts","Blood on the Trade Road","The Sealed Wing","Who Sent the Letter","The Returning Dead","A God Goes Quiet","The Heir Nobody Wants","The Price of the Cure"],secretTitles:["The treaty was forged","She is not who she claims","The monster was made here","Someone reports back","The relic is already broken","The prophecy was written last year"],reputationGroups:["The Merchant Guild","Temple of the Five","The Wardens","Common Folk","The Underground","Court of Seravane"]}},
   {id:"masseffect",label:"Mass Effect",tag:"Sci-Fi · Squad Loyalty · Galaxy Stakes",desc:"Political intrigue across species, squad bonds forged under fire.",emoji:"🚀",world:{title:"The Terminus Run",tone:"Military sci-fi with political depth. Species distrust runs deep.",rules:"Tech and biotics are tools. Bureaucracy is real. Aliens think differently.",pacing:"Mission briefings, crew conversations, weight of decisions under incomplete intel."},data:{npcNames:["Commander Vesk","Dr. Aria Solenne","Krix","Admiral Prentiss","Tali'Vaan","Sergeant Okoro","The Broker's Contact","Envoy Thessan"],npcRoles:["Squad sniper, former black ops","Ship medic, xeno-biologist","Mercenary, last of her unit","Political officer","Quarian engineer","Veteran NCO","Information broker","Turian diplomat"],npcPersonalities:["Minimal words, maximum threat assessment","Curious about everything","Brutal honesty as coping","Political cordiality hiding surveillance","Precise and anxious","Tired competence","Pleasantly unreadable","Formal, strategic"],npcGoals:["Get the squad home","Document what is happening","Find out who sold out her unit","Ensure mission serves Council","Prove the fleet's worth","Keep young soldiers alive","Sell the right information","Negotiate a predetermined outcome"],npcFears:["Can't tell mission from massacre","Will document something unpublishable","It was someone in her unit","Starting to believe the mission","Will be asked to go back","Young ones learning wrong lessons","Information used irreversibly","Peace is not the objective"],locationNames:["The Citadel Underbelly","Firebase Kovak","The Migrant Relay","Omega Station","The Dreadnought Deck","New Horizon Colony","The Broker's Relay","Thessan Embassy"],locationTypes:["Black market district","Forward operating base","Deep space relay","Pirate hub","Capital warship","Colonial settlement","Information exchange","Diplomatic compound"],threadTitles:["The Missing Unit","Someone Is Listening","The Unlogged Cargo","Three Species One Target","The Admiral's Private Order","What The Beacon Transmitted","Collateral","Ceasefire Deadline"],secretTitles:["Mission was never sanctioned","One member has a handler","Colony attacked from inside","The tech is in use","Command chose silence","Diplomat wants the same thing"],reputationGroups:["Citadel Council","Cerberus Remnants","The Migrant Fleet","Omega Factions","Systems Alliance","The Press Corps"]}},
@@ -72,23 +84,24 @@ const THEMES=[
   {id:"disco",label:"Disco Elysium",tag:"Weird Noir · Political Decay · Broken Detective",desc:"A city built on failure pretending to be ideology.",emoji:"🥃",world:{title:"The Pale City",tone:"Surreal noir grounded in political exhaustion. Every ideology has failed.",rules:"Internal monologue is real. The city has opinions. Class is everywhere.",pacing:"Conversation is investigation. Digressions are revelations."},data:{npcNames:["Hendricks","Clio Marn","The Union Rep","Sylvie","Precinct Six Officer","The Landlord","Bertram","The Voice From The Closet"],npcRoles:["Your partner","Art critic, dead magazines","Labor organizer","Hostel owner","Cop who gave up differently","Property owner, benefits","Former revolutionary","Unknown, possibly not real"],npcPersonalities:["Long-suffering competence","Precise contempt over enthusiasm","Ideological armor","Pragmatic hospitality, bankrupt","Bureaucratic defeat as personality","Cheerful extraction","Regret dressed as rigor","Unclear"],npcGoals:["Close case before destroying career","One critic to engage seriously","Win one irreversible contract","Keep hostel solvent","File correct paperwork","Investigation ends without audit","Teach one student history was real","Deliver the message"],npcFears:["As gone as you seem","Good criticism needs a living publication","Principled defeat is still defeat","Meaning needs more energy","Correct paperwork doesn't exist","Someone will audit","Students understand but won't act","Already too late"],locationNames:["Whirling-in-Rags Hostel","The Harbour Zone","Bookshop in the Rain","The Union Hall","Precinct Six Outpost","The Apartment Block","The Changing Café","The Pale Border"],locationTypes:["Cheap hostel","Industrial waterfront","Ideologically diverse bookshop","Labor HQ","Underfunded police outpost","Mixed residential","Business cycling identities","Reality gets thin here"],threadTitles:["The Body That Started This","Who Benefits From Dispute","The Meeting Nobody Admits","Three Witnesses Four Stories","The Audit","What The Graffiti Says","The Ideology That Fits","The Memory You Can't Place"],secretTitles:["Body was moved after","Complaint filed with wrong office","Meeting happened, minutes exist","Bookshop is ideological front","Landlord was there","Partner already figured it out"],reputationGroups:["The Moralintern","The Union","Business Interest","The Residents","The Precinct","The Pale Itself"]}},
 ];
 
-const randNpc=t=>{const i=Math.floor(Math.random()*t.data.npcNames.length);return{id:uid(),name:t.data.npcNames[i],role:t.data.npcRoles[i],personality:t.data.npcPersonalities[i],goal:t.data.npcGoals[i],fear:t.data.npcFears[i],relationship:"New acquaintance.",hiddenTension:"",backstory:"",combatStyle:"",fileName:"",fileContent:""};};
-const randLocation=t=>{const i=Math.floor(Math.random()*t.data.locationNames.length);return{id:uid(),name:t.data.locationNames[i],type:t.data.locationTypes[i],description:"",socialRules:"",secrets:"",fileName:"",fileContent:""};};
-const randReputation=t=>({id:uid(),group:pick(t.data.reputationGroups),label:pick(["Unknown quantity","Cautiously trusted","Respected outsider","Tolerated","Actively distrusted","Neutral but watched"]),score:Math.floor(Math.random()*60)+20,notes:"",fileName:"",fileContent:""});
-const randThread=t=>({id:uid(),title:pick(t.data.threadTitles),description:"",stakes:"",status:"Open",fileName:"",fileContent:""});
-const randSecret=t=>({id:uid(),title:pick(t.data.secretTitles),description:"",knownBy:"",revealed:"No"});
-const randRelationship=data=>{const names=["Player",...data.npcs.map(n=>n.name)];const b=names.length>1?pick(names.slice(1)):"";return{id:uid(),personA:"Player",personB:b,trust:String(Math.floor(Math.random()*80)+10),attraction:String(Math.floor(Math.random()*50)),resentment:String(Math.floor(Math.random()*50)),respect:String(Math.floor(Math.random()*80)+10),notes:"",fileName:"",fileContent:""};};
-const randPlayer=t=>{const i=Math.floor(Math.random()*t.data.npcRoles.length);return{role:t.data.npcRoles[i],visibleTraits:t.data.npcPersonalities[i],age:String(Math.floor(Math.random()*20)+22)};};
+// ─── Randomizers ──────────────────────────────────────────────────────────────
+const rNpc=t=>{const i=Math.floor(Math.random()*t.data.npcNames.length);return{id:uid(),name:t.data.npcNames[i],role:t.data.npcRoles[i],personality:t.data.npcPersonalities[i],goal:t.data.npcGoals[i],fear:t.data.npcFears[i],relationship:"New acquaintance.",hiddenTension:"",backstory:"",combatStyle:"",currentLocation:"",fileName:"",fileContent:""};};
+const rLoc=t=>{const i=Math.floor(Math.random()*t.data.locationNames.length);return{id:uid(),name:t.data.locationNames[i],type:t.data.locationTypes[i],description:"",socialRules:"",secrets:"",fileName:"",fileContent:""};};
+const rRep=t=>({id:uid(),group:pick(t.data.reputationGroups),label:pick(["Unknown quantity","Cautiously trusted","Respected outsider","Tolerated","Actively distrusted","Neutral but watched"]),score:Math.floor(Math.random()*60)+20,notes:"",fileName:"",fileContent:""});
+const rThread=t=>({id:uid(),title:pick(t.data.threadTitles),description:"",stakes:"",status:"Open",fileName:"",fileContent:""});
+const rSecret=t=>({id:uid(),title:pick(t.data.secretTitles),description:"",knownBy:"",revealed:"No"});
+const rRel=data=>{const n=["Player",...data.npcs.map(x=>x.name)];const b=n.length>1?pick(n.slice(1)):"";return{id:uid(),personA:"Player",personB:b,trust:String(Math.floor(Math.random()*80)+10),attraction:String(Math.floor(Math.random()*50)),resentment:String(Math.floor(Math.random()*50)),respect:String(Math.floor(Math.random()*80)+10),notes:"",fileName:"",fileContent:""};};
+const rPlayer=t=>{const i=Math.floor(Math.random()*t.data.npcRoles.length);return{role:t.data.npcRoles[i],visibleTraits:t.data.npcPersonalities[i],age:String(Math.floor(Math.random()*20)+22)};};
 
+// ─── File reading ─────────────────────────────────────────────────────────────
 async function readFile(file){
   const n=file.name.toLowerCase();
-  if(n.endsWith(".docx")){
-    try{const ab=await file.arrayBuffer();const M=await import("https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js");const JSZip=M.default||M;const zip=await JSZip.loadAsync(ab);const xf=zip.file("word/document.xml");if(!xf)return`[DOCX: ${file.name}]`;const xml=await xf.async("string");return`[From ${file.name}]:\n${xml.replace(/<[^>]+>/g," ").replace(/\s{2,}/g," ").trim().slice(0,6000)}`;}catch{return`[DOCX: ${file.name}]`;}
-  }
+  if(n.endsWith(".docx")){try{const ab=await file.arrayBuffer();const M=await import("https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js");const Z=M.default||M;const zip=await Z.loadAsync(ab);const xf=zip.file("word/document.xml");if(!xf)return`[DOCX: ${file.name}]`;const xml=await xf.async("string");return`[From ${file.name}]:\n${xml.replace(/<[^>]+>/g," ").replace(/\s{2,}/g," ").trim().slice(0,6000)}`;}catch{return`[DOCX: ${file.name}]`;}}
   if(file.type==="application/pdf")return`[PDF: ${file.name}]`;
   return new Promise((res,rej)=>{const r=new FileReader();r.onload=e=>res(`[From ${file.name}]:\n${e.target.result.slice(0,6000)}`);r.onerror=()=>rej(new Error("fail"));r.readAsText(file);});
 }
 
+// ─── API ──────────────────────────────────────────────────────────────────────
 async function callAI(messages,system="",api={},maxTokens=1000){
   const{provider,apiKey}=api;
   if(!provider||provider==="anthropic"){
@@ -102,49 +115,71 @@ async function callAI(messages,system="",api={},maxTokens=1000){
   const d=await r.json();if(d.error)throw new Error(d.error.message||JSON.stringify(d.error));return d.choices?.[0]?.message?.content||"";
 }
 
+// ─── Prompt builder ───────────────────────────────────────────────────────────
 function buildPrompt(theme,data,scene){
   const fmt=(arr,fn,e="- None yet.")=>arr.length?arr.map(fn).join("\n"):e;
   const cl=COMBAT_LABEL[theme.id]||"Combat Style";
   const sl=data.locations.find(l=>l.id===scene.locationId);
   const sn=data.npcs.filter(n=>scene.npcIds.includes(n.id));
-  const npcs=sn.length?sn.map(n=>`NPC: ${n.name}\nRole: ${n.role}\nPersonality: ${n.personality}\nGoal: ${n.goal}\nFear: ${n.fear}\nRelationship: ${n.relationship}\nHidden: ${n.hiddenTension}\nBackstory: ${n.backstory||"—"}\n${cl}: ${n.combatStyle||"—"}${n.fileContent?`\nRef: ${n.fileContent.slice(0,300)}`:""}`).join("\n\n"):"No active NPCs.";
+  const npcs=sn.length?sn.map(n=>`NPC: ${n.name}\nRole: ${n.role}\nPersonality: ${n.personality}\nGoal: ${n.goal}\nFear: ${n.fear}\nRelationship: ${n.relationship}\nHidden: ${n.hiddenTension}\nBackstory: ${n.backstory||"—"}\n${cl}: ${n.combatStyle||"—"}\nCurrent Location: ${n.currentLocation||"unknown"}${n.fileContent?`\nRef: ${n.fileContent.slice(0,300)}`:""}`).join("\n\n"):"No active NPCs.";
   const mod=data.moderation||"moderate";
-  return`You are running a persistent, text-first, AI-driven narrative RPG.\nTHEME: ${theme.label}\n${MODERATION_PROMPTS[mod]}\n\nWORLD — ${data.world.title}\nTone: ${data.world.tone}\nRules: ${data.world.rules}\nPacing: ${data.world.pacing}${data.world.fileContent?`\nWorld Ref: ${data.world.fileContent.slice(0,400)}`:""}\n\nPLAYER\nName: ${data.player.name||"Unnamed"} | Age: ${data.player.age||"?"} | Role: ${data.player.role||"?"}\nTraits: ${data.player.visibleTraits||"—"} | Strengths: ${data.player.strengths||"—"} | Flaws: ${data.player.flaws||"—"}\nHidden Weight: ${data.player.hiddenWeight||"—"}\nWants: ${data.player.wants||"—"} | Needs: ${data.player.needs||"—"}\nBackstory: ${data.player.backstory||"—"}\n${cl}: ${data.player.combatStyle||"—"}${data.player.fileContent?`\nPlayer Ref: ${data.player.fileContent.slice(0,300)}`:""}\n\nSCENE\nLocation: ${sl?.name||"Unselected"} — ${sl?.description||""}${sl?.fileContent?`\nRef: ${sl.fileContent.slice(0,200)}`:""}\nSocial Rules: ${sl?.socialRules||"None"}\nMood: ${scene.mood} | Pressure: ${scene.pressure||"None"}\nObjective: ${scene.objective||"Let the scene unfold"}\nContext: ${scene.recentContext||"None"}\n\nACTIVE NPCs\n${npcs}\n\nREPUTATION\n${fmt(data.reputation,r=>`- ${r.group}: ${r.label} (${r.score}/100). ${r.notes}`)}\n\nRELATIONSHIPS\n${fmt(data.relationships,r=>`- ${r.personA} ↔ ${r.personB}: Trust ${r.trust}, Resentment ${r.resentment}. ${r.notes}`)}\n\nOPEN THREADS\n${fmt(data.threads.filter(t=>t.status!=="Closed"),t=>`- ${t.title}: ${t.description} | Stakes: ${t.stakes}`)}\n\nRECENT TIMELINE\n${data.timeline.length?data.timeline.slice(-5).map(t=>`- ${t.date||"Undated"}: ${t.event} | Consequence: ${t.consequence||"None"}`).join("\n"):"- No prior events."}\n\nSECRETS\n${fmt(data.secrets.filter(s=>s.revealed!=="Yes"),s=>`- ${s.title} | Known by: ${s.knownBy||"?"}`)}\n\nINSTRUCTIONS\n- Do not write dialogue, thoughts, or actions for the player character.\n- Control the world, NPCs, atmosphere, consequences, and timing.\n- NPCs act from their own motives. Keep relationships slow and earned.\n- End with a natural opening for the player to respond.\n- Output style: ${scene.outputStyle}`;
+  return`You are running a persistent, text-first, AI-driven narrative RPG.\nTHEME: ${theme.label}\n${MODERATION_PROMPTS[mod]}\n\nCRITICAL RULES:\n- Do NOT write dialogue, actions, decisions, or inner thoughts for the player character under any circumstances.\n- The player speaks and acts for themselves. You describe the world's response.\n- NPCs act from their own motives — not to serve or please the player.\n- Keep relationships slow and earned. Do not rush intimacy, trust, or resolution.\n\nWORLD — ${data.world.title}\nTone: ${data.world.tone}\nRules: ${data.world.rules}\nPacing: ${data.world.pacing}${data.world.fileContent?`\nWorld Ref: ${data.world.fileContent.slice(0,400)}`:""}\n\nPLAYER\nName: ${data.player.name||"Unnamed"} | Age: ${data.player.age||"?"} | Role: ${data.player.role||"?"}\nTraits: ${data.player.visibleTraits||"—"} | Strengths: ${data.player.strengths||"—"} | Flaws: ${data.player.flaws||"—"}\nHidden Weight: ${data.player.hiddenWeight||"—"}\nWants: ${data.player.wants||"—"} | Needs: ${data.player.needs||"—"}\nBackstory: ${data.player.backstory||"—"}\n${cl}: ${data.player.combatStyle||"—"}${data.player.fileContent?`\nPlayer Ref: ${data.player.fileContent.slice(0,300)}`:""}\n\nSCENE\nLocation: ${sl?.name||"Unselected"} — ${sl?.description||""}${sl?.fileContent?`\nRef: ${sl.fileContent.slice(0,200)}`:""}\nSocial Rules: ${sl?.socialRules||"None"}\nMood: ${scene.mood} | Pressure: ${scene.pressure||"None"}\nObjective: ${scene.objective||"Let the scene unfold"}\nContext: ${scene.recentContext||"None"}\n\nACTIVE NPCs\n${npcs}\n\nREPUTATION\n${fmt(data.reputation,r=>`- ${r.group}: ${r.label} (${r.score}/100). ${r.notes}`)}\n\nRELATIONSHIPS\n${fmt(data.relationships,r=>`- ${r.personA} ↔ ${r.personB}: Trust ${r.trust}, Attraction ${r.attraction}, Resentment ${r.resentment}. ${r.notes}`)}\n\nOPEN THREADS\n${fmt(data.threads.filter(t=>t.status!=="Closed"),t=>`- ${t.title}: ${t.description} | Stakes: ${t.stakes}`)}\n\nRECENT TIMELINE\n${data.timeline.length?data.timeline.slice(-5).map(t=>`- ${t.date||"Undated"}: ${t.event} | Consequence: ${t.consequence||"None"}`).join("\n"):"- No prior events."}\n\nSECRETS (unrevealed)\n${fmt(data.secrets.filter(s=>s.revealed!=="Yes"),s=>`- ${s.title} | Known by: ${s.knownBy||"?"}`)}\n\nOutput style: ${scene.outputStyle}`;
 }
 
-const genOpening=(theme,data,scene,api)=>callAI([{role:"user",content:"Begin the opening scene."}],`${buildPrompt(theme,data,scene)}\n\nGenerate a vivid atmospheric opening scene 2-4 paragraphs. Establish where the player is, atmosphere, NPCs acting from their own motives, one clear hook. Do NOT ask the player what they do. End mid-motion. ${MODERATION_PROMPTS[data.moderation||"moderate"]}`,api);
+const genOpening=(theme,data,scene,api)=>callAI([{role:"user",content:"Begin the opening scene."}],`${buildPrompt(theme,data,scene)}\n\nGenerate a vivid atmospheric opening scene 2-4 paragraphs. Establish location, atmosphere, NPCs acting from their own motives, one clear hook. Do NOT ask the player what they do. Do NOT write any actions or words for the player. End mid-motion. ${MODERATION_PROMPTS[data.moderation||"moderate"]}`,api);
 
 async function runSync(snippet,data,api){
-  const sys=`Story state analyzer. Return ONLY JSON array. Each: {section,description,action,data}. Sections: timeline,relationships,reputation,threads,secrets. Return [] if nothing changed.\ntimeline:{date,event,consequence,affectedPeople}\nrelationships:{personA,personB,trustDelta,resentmentDelta,notes}\nreputation:{group,scoreDelta,label,notes}\nthreads:{title,description,stakes,status}\nsecrets:{title,description,knownBy}`;
-  const txt=await callAI([{role:"user",content:`EXCHANGE:\n${snippet}\n\nSTATE:\n${JSON.stringify({relationships:data.relationships,reputation:data.reputation,threads:data.threads,timeline:data.timeline.slice(-3)},null,2)}`}],sys,api);
+  const sys=`Story state analyzer. Return ONLY JSON array. Each: {section,description,action,data}. Sections: timeline,relationships,reputation,threads,secrets,npc_location. Return [] if nothing meaningful changed.
+timeline data:{date,event,consequence,affectedPeople}
+relationships data:{personA,personB,trustDelta(number -20 to +20),resentmentDelta(number -20 to +20),attractionDelta(number -20 to +20),notes}
+reputation data:{group,scoreDelta(number -20 to +20),label,notes}
+threads data:{title,description,stakes,status}
+secrets data:{title,description,knownBy}
+npc_location data:{npcName,location} — only when story clearly moves an NPC to a different place
+Only flag real meaningful changes. Do not invent drama.`;
+  const txt=await callAI([{role:"user",content:`EXCHANGE:\n${snippet}\n\nSTATE:\n${JSON.stringify({relationships:data.relationships,reputation:data.reputation,threads:data.threads,timeline:data.timeline.slice(-3),npcs:data.npcs.map(n=>({name:n.name,currentLocation:n.currentLocation||"unknown"}))},null,2)}`}],sys,api);
   try{return JSON.parse(txt.replace(/```json|```/g,"").trim());}catch{return[];}
-}
-
-async function parseFromFile(content,section,themeId,api){
-  const cl=COMBAT_LABEL[themeId]||"Combat Style";
-  const schemas={npc:`{"name":"","role":"","personality":"","goal":"","fear":"","relationship":"","hiddenTension":"","backstory":"","combatStyle":""}`,location:`{"name":"","type":"","description":"","socialRules":"","secrets":""}`,relationship:`{"personA":"","personB":"","trust":"50","attraction":"0","resentment":"0","respect":"50","notes":""}`,reputation:`{"group":"","label":"","score":50,"notes":""}`,timeline:`{"date":"","event":"","consequence":"","affectedPeople":""}`,thread:`{"title":"","description":"","stakes":"","status":"Open"}`,secret:`{"title":"","description":"","knownBy":"","revealed":"No"}`,player:`{"name":"","age":"","role":"","visibleTraits":"","strengths":"","flaws:"","hiddenWeight":"","wants":"","needs":"","backstory":"","combatStyle":""}`,world:`{"title":"","tone":"","rules":"","pacing":""}`};
-  const hints={npc:`Extract ONE character/NPC. For combatStyle look for "${cl}".`,location:`Extract ONE location or place.`,relationship:`Extract ONE relationship between two characters. Estimate trust/attraction/resentment/respect 0-100.`,reputation:`Extract ONE reputation entry — a group's opinion of the main character. Score 0-100.`,timeline:`Extract ONE event or timeline entry.`,thread:`Extract ONE story thread or ongoing conflict.`,secret:`Extract ONE secret or hidden piece of information.`,player:`Extract the player/main character. For combatStyle look for "${cl}".`,world:`Extract world rules, tone, and pacing settings.`};
-  const sys=`You are a story data parser. ${hints[section]} Return ONLY a single valid JSON object matching: ${schemas[section]}\nNo markdown, no explanation, just the JSON.`;
-  const txt=await callAI([{role:"user",content:`Extract from this text:\n\n${content.slice(0,6000)}`}],sys,api,1500);
-  try{const parsed=JSON.parse(txt.replace(/```json|```/g,"").trim());return{id:uid(),fileName:"",fileContent:"",...parsed};}catch{return null;}
 }
 
 function applySync(data,s){
   const d=s.data;
   switch(s.section){
     case"timeline":return{...data,timeline:[...data.timeline,{id:uid(),...d}]};
-    case"relationships":{const ex=data.relationships.find(r=>(r.personA===d.personA&&r.personB===d.personB)||(r.personA===d.personB&&r.personB===d.personA));if(ex)return{...data,relationships:data.relationships.map(r=>r.id===ex.id?{...r,trust:String(Math.max(0,Math.min(100,parseInt(r.trust||50)+(d.trustDelta||0)))),resentment:String(Math.max(0,Math.min(100,parseInt(r.resentment||0)+(d.resentmentDelta||0)))),notes:d.notes||r.notes}:r)};return{...data,relationships:[...data.relationships,{id:uid(),personA:d.personA||"Player",personB:d.personB||"",trust:"50",attraction:"0",resentment:"0",respect:"50",notes:d.notes||"",...d}]};}
-    case"reputation":{const ex=data.reputation.find(r=>r.group===d.group);if(ex)return{...data,reputation:data.reputation.map(r=>r.group===d.group?{...r,score:Math.max(0,Math.min(100,(parseInt(r.score)||50)+(d.scoreDelta||0))),label:d.label||r.label,notes:d.notes||r.notes}:r)};return{...data,reputation:[...data.reputation,{id:uid(),group:d.group,label:d.label||"New",score:50,notes:d.notes||""}]};}
+    case"relationships":{
+      const ex=data.relationships.find(r=>(r.personA===d.personA&&r.personB===d.personB)||(r.personA===d.personB&&r.personB===d.personA));
+      if(ex)return{...data,relationships:data.relationships.map(r=>r.id===ex.id?{...r,
+        trust:String(Math.max(0,Math.min(100,parseInt(r.trust||50)+(d.trustDelta||0)))),
+        resentment:String(Math.max(0,Math.min(100,parseInt(r.resentment||0)+(d.resentmentDelta||0)))),
+        attraction:String(Math.max(0,Math.min(100,parseInt(r.attraction||0)+(d.attractionDelta||0)))),
+        notes:d.notes||r.notes}:r)};
+      return{...data,relationships:[...data.relationships,{id:uid(),personA:d.personA||"Player",personB:d.personB||"",trust:"50",attraction:"0",resentment:"0",respect:"50",notes:d.notes||"",...d}]};
+    }
+    case"reputation":{
+      const ex=data.reputation.find(r=>r.group===d.group);
+      if(ex)return{...data,reputation:data.reputation.map(r=>r.group===d.group?{...r,score:Math.max(0,Math.min(100,(parseInt(r.score)||50)+(d.scoreDelta||0))),label:d.label||r.label,notes:d.notes||r.notes}:r)};
+      return{...data,reputation:[...data.reputation,{id:uid(),group:d.group,label:d.label||"New",score:50,notes:d.notes||""}]};
+    }
     case"threads":if(s.action==="close")return{...data,threads:data.threads.map(t=>t.title===d.title?{...t,status:"Closed"}:t)};return{...data,threads:[...data.threads,{id:uid(),title:d.title||"New Thread",description:d.description||"",stakes:d.stakes||"",status:"Open"}]};
     case"secrets":return{...data,secrets:[...data.secrets,{id:uid(),title:d.title||"New Secret",description:d.description||"",knownBy:d.knownBy||"",revealed:"No"}]};
+    case"npc_location":return{...data,npcs:data.npcs.map(n=>n.name===d.npcName?{...n,currentLocation:d.location}:n)};
     default:return data;
   }
 }
 
+async function parseFromFile(content,section,themeId,api){
+  const cl=COMBAT_LABEL[themeId]||"Combat Style";
+  const schemas={npc:`{"name":"","role":"","personality":"","goal":"","fear":"","relationship":"","hiddenTension":"","backstory":"","combatStyle":"","currentLocation":""}`,location:`{"name":"","type":"","description":"","socialRules":"","secrets":""}`,relationship:`{"personA":"","personB":"","trust":"50","attraction":"0","resentment":"0","respect":"50","notes":""}`,reputation:`{"group":"","label":"","score":50,"notes":""}`,timeline:`{"date":"","event":"","consequence":"","affectedPeople":""}`,thread:`{"title":"","description":"","stakes":"","status":"Open"}`,secret:`{"title":"","description":"","knownBy":"","revealed":"No"}`,player:`{"name":"","age":"","role":"","visibleTraits":"","strengths":"","flaws":"","hiddenWeight":"","wants":"","needs":"","backstory":"","combatStyle":""}`,world:`{"title":"","tone":"","rules":"","pacing":""}`};
+  const hints={npc:`Extract ONE character/NPC. For combatStyle look for "${cl}".`,location:"Extract ONE location or place.",relationship:"Extract ONE relationship between two characters. Estimate scores 0-100.",reputation:"Extract ONE reputation entry. Score 0-100.",timeline:"Extract ONE event or timeline entry.",thread:"Extract ONE story thread or conflict.",secret:"Extract ONE secret or hidden information.",player:`Extract the player/main character. For combatStyle look for "${cl}".`,world:"Extract world rules, tone, and pacing settings."};
+  const sys=`Story data parser. ${hints[section]} Return ONLY a single valid JSON object matching: ${schemas[section]}\nNo markdown, no explanation.`;
+  const txt=await callAI([{role:"user",content:`Extract from:\n\n${content.slice(0,6000)}`}],sys,api,1500);
+  try{const p=JSON.parse(txt.replace(/```json|```/g,"").trim());return{id:uid(),fileName:"",fileContent:"",...p};}catch{return null;}
+}
+
+// ─── Shared UI ────────────────────────────────────────────────────────────────
 const IS={width:"100%",borderRadius:6,border:"1px solid #3f3f46",background:"#030712",color:"#f4f4f5",padding:"8px 12px",fontSize:13,outline:"none",boxSizing:"border-box",fontFamily:"inherit"};
 
 function Field({label,value,onChange,placeholder="",textarea=false}){
-  return <label style={{display:"block"}}>
+  return<label style={{display:"block"}}>
     <div style={{fontSize:11,fontWeight:700,textTransform:"uppercase",letterSpacing:"0.08em",color:"#f97316",marginBottom:4}}>{label}</div>
     {textarea?<textarea value={value} onChange={e=>onChange(e.target.value)} placeholder={placeholder} style={{...IS,minHeight:80,resize:"vertical"}}/>:<input value={value} onChange={e=>onChange(e.target.value)} placeholder={placeholder} style={IS}/>}
   </label>;
@@ -152,27 +187,25 @@ function Field({label,value,onChange,placeholder="",textarea=false}){
 
 function FileField({label,fileName,onFile,onClear}){
   const ref=useRef(null);
-  return <div>
+  return<div>
     <div style={{fontSize:11,fontWeight:700,textTransform:"uppercase",letterSpacing:"0.08em",color:"#f97316",marginBottom:4}}>{label}</div>
     <input ref={ref} type="file" accept=".txt,.pdf,.md,.docx" style={{display:"none"}} onChange={async e=>{const f=e.target.files?.[0];if(f){const t=await readFile(f);onFile(f.name,t);}e.target.value="";}}/>
-    {fileName
-      ?<div style={{display:"flex",alignItems:"center",gap:8,padding:"7px 12px",borderRadius:6,border:"1px solid rgba(194,65,12,0.4)",background:"rgba(154,52,18,0.15)"}}><IFile/><span style={{fontSize:12,color:"#fb923c",flex:1,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{fileName}</span><button onClick={onClear} style={{background:"none",border:"none",cursor:"pointer",color:"#71717a",padding:2,display:"flex"}}><IX/></button></div>
-      :<button onClick={()=>ref.current?.click()} style={{width:"100%",padding:"7px 12px",borderRadius:6,border:"1px dashed #3f3f46",background:"none",color:"#71717a",fontSize:12,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",gap:6}}><IUpload/> Attach .txt .pdf .md .docx</button>
-    }
+    {fileName?<div style={{display:"flex",alignItems:"center",gap:8,padding:"7px 12px",borderRadius:6,border:"1px solid rgba(194,65,12,0.4)",background:"rgba(154,52,18,0.15)"}}><IFile/><span style={{fontSize:12,color:"#fb923c",flex:1,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{fileName}</span><button onClick={onClear} style={{background:"none",border:"none",cursor:"pointer",color:"#71717a",padding:2,display:"flex"}}><IX/></button></div>
+    :<button onClick={()=>ref.current?.click()} style={{width:"100%",padding:"7px 12px",borderRadius:6,border:"1px dashed #3f3f46",background:"none",color:"#71717a",fontSize:12,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",gap:6}}><IUpload/> Attach .txt .pdf .md .docx</button>}
   </div>;
 }
 
 function ImportBtn({section,themeId,api,onImport,label="From File"}){
   const ref=useRef(null);
-  const [loading,setLoading]=useState(false);
-  const [err,setErr]=useState("");
+  const[loading,setLoading]=useState(false);
+  const[err,setErr]=useState("");
   const handle=async e=>{
     const f=e.target.files?.[0];if(!f)return;
     setLoading(true);setErr("");
     try{const c=await readFile(f);const p=await parseFromFile(c,section,themeId,api);if(!p){setErr("Couldn't parse.");}else{onImport(p);}}catch(ex){setErr(ex.message||"Error.");}
     setLoading(false);e.target.value="";
   };
-  return <div style={{display:"flex",alignItems:"center",gap:6}}>
+  return<div style={{display:"flex",alignItems:"center",gap:6}}>
     <input ref={ref} type="file" accept=".txt,.pdf,.md,.docx" style={{display:"none"}} onChange={handle}/>
     <button onClick={()=>ref.current?.click()} disabled={loading} style={{display:"flex",alignItems:"center",gap:5,padding:"5px 11px",borderRadius:12,border:"1px solid rgba(59,130,246,0.4)",background:"rgba(30,58,138,0.3)",color:"#93c5fd",fontSize:12,fontWeight:600,cursor:loading?"not-allowed":"pointer",opacity:loading?0.6:1}}>
       {loading?<><ISpinner/> Parsing...</>:<><IFile/> {label}</>}
@@ -182,23 +215,23 @@ function ImportBtn({section,themeId,api,onImport,label="From File"}){
 }
 
 function SecHdr({title,subtitle,children}){
-  return <div style={{display:"flex",alignItems:"flex-start",gap:12,marginBottom:20}}>
+  return<div style={{display:"flex",alignItems:"flex-start",gap:12,marginBottom:20}}>
     <div style={{padding:8,borderRadius:12,background:"rgba(154,52,18,0.25)",border:"1px solid rgba(194,65,12,0.4)",color:"#f97316",flexShrink:0}}>{children}</div>
     <div><div style={{fontWeight:700,fontSize:17,color:"#f4f4f5"}}>{title}</div>{subtitle&&<div style={{fontSize:12,color:"#71717a",marginTop:2}}>{subtitle}</div>}</div>
   </div>;
 }
 
-function Empty({text}){return <div style={{borderRadius:12,border:"1px dashed #3f3f46",padding:24,fontSize:13,color:"#52525b",textAlign:"center"}}>{text}</div>;}
+function Empty({text}){return<div style={{borderRadius:12,border:"1px dashed #3f3f46",padding:24,fontSize:13,color:"#52525b",textAlign:"center"}}>{text}</div>;}
 
 function Btn({children,onClick,variant="primary",small=false,disabled=false}){
   const b={display:"flex",alignItems:"center",gap:6,padding:small?"5px 11px":"6px 14px",borderRadius:12,border:"none",fontSize:13,fontWeight:600,cursor:disabled?"not-allowed":"pointer",whiteSpace:"nowrap",flexShrink:0,opacity:disabled?0.5:1};
   const s={primary:{...b,background:"#c2410c",color:"#fff"},outline:{...b,background:"#18181b",border:"1px solid #3f3f46",color:"#d4d4d8"},dice:{...b,background:"rgba(30,58,138,0.4)",border:"1px solid rgba(59,130,246,0.4)",color:"#93c5fd"},play:{...b,background:"#16a34a",color:"#fff"},danger:{...b,background:"rgba(220,38,38,0.2)",border:"1px solid rgba(220,38,38,0.4)",color:"#f87171"}};
-  return <button onClick={disabled?undefined:onClick} style={s[variant]||s.primary}>{children}</button>;
+  return<button onClick={disabled?undefined:onClick} style={s[variant]||s.primary}>{children}</button>;
 }
 
 function NpcEd({themeId,items,onAdd,onDel,onUpdate,onRand,onImport,api}){
   const cl=COMBAT_LABEL[themeId]||"Combat Style";
-  return <div style={{borderRadius:16,background:"rgba(24,24,27,0.8)",border:"1px solid #3f3f46",padding:20}}>
+  return<div style={{borderRadius:16,background:"rgba(24,24,27,0.8)",border:"1px solid #3f3f46",padding:20}}>
     <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:16,marginBottom:20}}>
       <SecHdr title="NPCs" subtitle="Every major NPC needs a motive, fear, backstory, and friction point."><IUsers/></SecHdr>
       <div style={{display:"flex",gap:8,flexWrap:"wrap",justifyContent:"flex-end"}}>
@@ -218,6 +251,7 @@ function NpcEd({themeId,items,onAdd,onDel,onUpdate,onRand,onImport,api}){
           {["name","role","personality","goal","fear","relationship","hiddenTension"].map(f=><Field key={f} label={f.replace(/([A-Z])/g," $1").replace(/^./,c=>c.toUpperCase())} value={String(item[f]??"")} onChange={v=>onUpdate(item.id,f,v)} textarea={TEXTAREA_FIELDS.has(f)}/>)}
           <Field label="Backstory" value={item.backstory||""} onChange={v=>onUpdate(item.id,"backstory",v)} textarea placeholder="Origin, history, defining moments..."/>
           <Field label={cl} value={item.combatStyle||""} onChange={v=>onUpdate(item.id,"combatStyle",v)} textarea placeholder={`How does this character handle ${cl.toLowerCase()}?`}/>
+          <Field label="Current Location" value={item.currentLocation||""} onChange={v=>onUpdate(item.id,"currentLocation",v)} placeholder="Where are they right now?"/>
         </div>
         <div style={{marginTop:12}}><FileField label="Reference File" fileName={item.fileName||""} onFile={(n,c)=>{onUpdate(item.id,"fileName",n);onUpdate(item.id,"fileContent",c);}} onClear={()=>{onUpdate(item.id,"fileName","");onUpdate(item.id,"fileContent","");}}/></div>
       </div>)}
@@ -226,7 +260,7 @@ function NpcEd({themeId,items,onAdd,onDel,onUpdate,onRand,onImport,api}){
 }
 
 function ListEd({headerIcon,title,subtitle,items,onAdd,onDel,onUpdate,fields,onRand,withFile=false,importSection=null,themeId,api,onImport}){
-  return <div style={{borderRadius:16,background:"rgba(24,24,27,0.8)",border:"1px solid #3f3f46",padding:20}}>
+  return<div style={{borderRadius:16,background:"rgba(24,24,27,0.8)",border:"1px solid #3f3f46",padding:20}}>
     <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:16,marginBottom:20}}>
       <SecHdr title={title} subtitle={subtitle}>{headerIcon}</SecHdr>
       <div style={{display:"flex",gap:8,flexWrap:"wrap",justifyContent:"flex-end"}}>
@@ -253,7 +287,7 @@ function ListEd({headerIcon,title,subtitle,items,onAdd,onDel,onUpdate,fields,onR
 
 function SyncPanel({pending,onApprove,onDismiss,onApproveAll,onDismissAll}){
   if(!pending||pending.length===0)return null;
-  return <div style={{position:"fixed",bottom:24,right:24,width:360,borderRadius:16,background:"#18181b",border:"1px solid rgba(234,179,8,0.4)",boxShadow:"0 8px 32px rgba(0,0,0,0.6)",zIndex:100,overflow:"hidden"}}>
+  return<div style={{position:"fixed",bottom:24,right:24,width:360,borderRadius:16,background:"#18181b",border:"1px solid rgba(234,179,8,0.4)",boxShadow:"0 8px 32px rgba(0,0,0,0.6)",zIndex:100,overflow:"hidden"}}>
     <div style={{padding:"12px 16px",borderBottom:"1px solid #27272a",display:"flex",justifyContent:"space-between",alignItems:"center"}}>
       <span style={{fontSize:13,fontWeight:700,color:"#fbbf24"}}>⚡ {pending.length} Sync Suggestion{pending.length>1?"s":""}</span>
       <div style={{display:"flex",gap:6}}><Btn onClick={onApproveAll} variant="play" small><ICheck/> All</Btn><Btn onClick={onDismissAll} variant="danger" small><IX/> Dismiss</Btn></div>
@@ -269,10 +303,10 @@ function SyncPanel({pending,onApprove,onDismiss,onApproveAll,onDismissAll}){
 }
 
 function ThemeScreen({onSelect}){
-  const [custom,setCustom]=useState("");
-  const [hov,setHov]=useState(null);
-  const go=()=>{if(!custom.trim())return;onSelect({id:"custom",label:custom,tag:"Custom",desc:custom,emoji:"✨",world:{title:custom,tone:custom,rules:"Player controls only their character.",pacing:"Scenes move with weight."},data:{npcNames:["A","B","C","D"],npcRoles:["Wanderer","Local","Authority","Outsider"],npcPersonalities:["Guarded","Warm but cautious","Calculating","Principled"],npcGoals:["Survive","Find truth","Protect something","Change the outcome"],npcFears:["Exposure","Loss","Failure","Becoming what they oppose"],locationNames:["The Meeting Place","Edge of Town","The Hidden Room","The Crossing"],locationTypes:["Neutral ground","Liminal space","Secret location","Transit point"],threadTitles:["The Unresolved Question","The Hidden Motive","The Confrontation","The Thing Nobody Names"],seascreTitles:["Someone is not who they appear","Deal made before meeting","The evidence exists","Timeline doesn't add up"],reputationGroups:["The Community","The Authority","The Underground","The Outsiders"]}});};
-  return <div style={{minHeight:"100vh",background:"#090909",color:"#f4f4f5",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",padding:"40px 16px"}}>
+  const[custom,setCustom]=useState("");
+  const[hov,setHov]=useState(null);
+  const go=()=>{if(!custom.trim())return;onSelect({id:"custom",label:custom,tag:"Custom",desc:custom,emoji:"✨",world:{title:custom,tone:custom,rules:"Player controls only their character.",pacing:"Scenes move with weight."},data:{npcNames:["A","B","C","D"],npcRoles:["Wanderer","Local","Authority","Outsider"],npcPersonalities:["Guarded","Warm but cautious","Calculating","Principled"],npcGoals:["Survive","Find truth","Protect something","Change the outcome"],npcFears:["Exposure","Loss","Failure","Becoming what they oppose"],locationNames:["The Meeting Place","Edge of Town","The Hidden Room","The Crossing"],locationTypes:["Neutral ground","Liminal space","Secret location","Transit point"],threadTitles:["The Unresolved Question","The Hidden Motive","The Confrontation","The Thing Nobody Names"],secretTitles:["Someone is not who they appear","Deal made before meeting","The evidence exists","Timeline doesn't add up"],reputationGroups:["The Community","The Authority","The Underground","The Outsiders"]}});};
+  return<div style={{minHeight:"100vh",background:"#090909",color:"#f4f4f5",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",padding:"40px 16px"}}>
     <div style={{maxWidth:860,width:"100%"}}>
       <div style={{textAlign:"center",marginBottom:40}}>
         <div style={{fontSize:11,fontWeight:700,textTransform:"uppercase",letterSpacing:"0.15em",color:"#f97316",marginBottom:12}}>Living Story Dashboard</div>
@@ -299,52 +333,124 @@ function ThemeScreen({onSelect}){
   </div>;
 }
 
-function PlayMode({theme,data,setData,scene,onExit,api}){
-  const [msgs,setMsgs]=useState([]);
-  const [input,setInput]=useState("");
-  const [loading,setLoading]=useState(false);
-  const [syncing,setSyncing]=useState(false);
-  const [pending,setPending]=useState([]);
-  const [sideOpen,setSideOpen]=useState(false);
-  const [sideTab,setSideTab]=useState("npcs");
-  const [opening,setOpening]=useState(true);
+function PlayMode({theme,data,setData,scene,onExit,api,setApi}){
+  const[msgs,setMsgs]=useState(()=>loadStory());
+  const[input,setInput]=useState("");
+  const[loading,setLoading]=useState(false);
+  const[syncing,setSyncing]=useState(false);
+  const[pending,setPending]=useState([]);
+  const[sideOpen,setSideOpen]=useState(false);
+  const[sideTab,setSideTab]=useState("npcs");
+  const[opening,setOpening]=useState(false);
   const bot=useRef(null);
   const sys=buildPrompt(theme,data,scene);
-  useEffect(()=>{setLoading(true);genOpening(theme,data,scene,api).then(t=>{setMsgs([{role:"assistant",content:t}]);setOpening(false);setLoading(false);}).catch(()=>{setMsgs([{role:"assistant",content:"[Could not generate opening scene. Type your first action to begin.]"}]);setOpening(false);setLoading(false);});},[]);
+
+  useEffect(()=>{saveStory(msgs);},[msgs]);
+  useEffect(()=>{
+    if(msgs.length>0)return;
+    setOpening(true);setLoading(true);
+    genOpening(theme,data,scene,api).then(t=>{setMsgs([{role:"assistant",content:t}]);setOpening(false);setLoading(false);}).catch(()=>{setMsgs([{role:"assistant",content:"[Could not generate opening scene. Type your first action to begin.]"}]);setOpening(false);setLoading(false);});
+  },[]);
   useEffect(()=>{bot.current?.scrollIntoView({behavior:"smooth"});},[msgs]);
+
   const send=useCallback(async()=>{
     if(!input.trim()||loading)return;
     const um={role:"user",content:input.trim()};const nm=[...msgs,um];setMsgs(nm);setInput("");setLoading(true);
-    try{const reply=await callAI(nm,sys,api);setMsgs([...nm,{role:"assistant",content:reply}]);setSyncing(true);runSync(`Player: ${um.content}\nStory: ${reply}`,data,api).then(s=>{if(s.length>0)setPending(p=>[...p,...s]);setSyncing(false);}).catch(()=>setSyncing(false));}
-    catch(e){setMsgs(m=>[...m,{role:"assistant",content:`[Error: ${e.message||"Connection failed"} — check API key in Story tab.]`}]);}
+    try{
+      const reply=await callAI(nm,sys,api);
+      setMsgs([...nm,{role:"assistant",content:reply}]);
+      setSyncing(true);
+      runSync(`Player: ${um.content}\nStory: ${reply}`,data,api).then(s=>{if(s.length>0)setPending(p=>[...p,...s]);setSyncing(false);}).catch(()=>setSyncing(false));
+    }catch(e){setMsgs(m=>[...m,{role:"assistant",content:`[Error: ${e.message||"Connection failed"} — check API key in Story tab.]`}]);}
     setLoading(false);
   },[input,loading,msgs,sys,data,api]);
+
   const approve=i=>{setData(d=>applySync(d,pending[i]));setPending(p=>p.filter((_,j)=>j!==i));};
   const addItem=(k,x)=>setData(d=>({...d,[k]:[...d[k],{id:uid(),...x}]}));
-  const stabs=[["npcs","NPCs",<IUsers/>],["locations","Locs",<IMapPin/>],["relationships","Rel",<IHeart/>],["reputation","Rep",<IGauge/>],["threads","Threads",<IGit/>],["timeline","Log",<IClock/>]];
+
+  const startNewSession=()=>{
+    if(!confirm("Start a new session? This clears the story conversation. World data is kept."))return;
+    clearStory();setMsgs([]);setOpening(true);setLoading(true);
+    genOpening(theme,data,scene,api).then(t=>{setMsgs([{role:"assistant",content:t}]);setOpening(false);setLoading(false);}).catch(()=>{setMsgs([{role:"assistant",content:"[Type your first action to begin.]"}]);setOpening(false);setLoading(false);});
+  };
+
+  const stabs=[["npcs","NPCs",<IUsers/>],["locations","Locs",<IMapPin/>],["relationships","Rel",<IHeart/>],["reputation","Rep",<IGauge/>],["threads","Threads",<IGit/>],["timeline","Log",<IClock/>],["model","AI",<IShield/>]];
   const mc=MODERATION_LEVELS.find(m=>m.id===(data.moderation||"moderate"));
   const prov=API_PROVIDERS.find(p=>p.id===(api.provider||"anthropic"));
-  return <div style={{display:"flex",height:"100vh",background:"#090909",overflow:"hidden"}}>
-    <div style={{width:sideOpen?320:52,flexShrink:0,borderRight:"1px solid #27272a",background:"#0a0a0a",transition:"width 0.2s ease",overflow:"hidden",display:"flex",flexDirection:"column",position:"relative"}}>
+
+  return<div style={{display:"flex",height:"100vh",background:"#090909",overflow:"hidden"}}>
+    {/* Sidebar rail */}
+    <div style={{width:sideOpen?300:52,flexShrink:0,borderRight:"1px solid #27272a",background:"#0a0a0a",transition:"width 0.2s ease",overflow:"hidden",display:"flex",flexDirection:"column",position:"relative"}}>
       <div style={{width:52,flexShrink:0,display:"flex",flexDirection:"column",alignItems:"center",paddingTop:12,gap:4,position:"absolute",top:0,left:0,bottom:0,zIndex:2}}>
         <button onClick={()=>setSideOpen(o=>!o)} style={{width:36,height:36,borderRadius:10,border:"none",background:sideOpen?"rgba(194,65,12,0.2)":"transparent",color:"#a1a1aa",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",marginBottom:8,transform:sideOpen?"rotate(180deg)":"none",transition:"transform 0.2s"}}><IChevron/></button>
-        {stabs.map(([v,,icon])=>{const pc=pending.filter(p=>p.section===v).length;return<button key={v} onClick={()=>{setSideTab(v);setSideOpen(true);}} style={{position:"relative",width:36,height:36,borderRadius:10,border:"none",background:sideTab===v&&sideOpen?"rgba(194,65,12,0.2)":"transparent",color:sideTab===v&&sideOpen?"#f97316":"#71717a",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center"}}>{icon}{pc>0&&<span style={{position:"absolute",top:2,right:2,width:8,height:8,borderRadius:"50%",background:"#fbbf24"}}/>}</button>;})}
+        {stabs.map(([v,,icon])=>{const pc=pending.filter(p=>p.section===v||p.section==="npc_location"&&v==="npcs").length;return<button key={v} onClick={()=>{setSideTab(v);setSideOpen(true);}} style={{position:"relative",width:36,height:36,borderRadius:10,border:"none",background:sideTab===v&&sideOpen?"rgba(194,65,12,0.2)":"transparent",color:sideTab===v&&sideOpen?"#f97316":"#71717a",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center"}}>{icon}{pc>0&&<span style={{position:"absolute",top:2,right:2,width:8,height:8,borderRadius:"50%",background:"#fbbf24"}}/>}</button>;})}
       </div>
+
+      {/* Sidebar panel */}
       {sideOpen&&<div style={{marginLeft:52,overflowY:"auto",padding:16,height:"100%",boxSizing:"border-box"}}>
         <div style={{fontSize:11,fontWeight:700,textTransform:"uppercase",letterSpacing:"0.1em",color:"#f97316",marginBottom:12}}>{sideTab}</div>
-        {sideTab==="npcs"&&<>{data.npcs.map(n=><div key={n.id} style={{borderRadius:10,border:"1px solid #27272a",background:"#18181b",padding:12,marginBottom:8}}><div style={{fontWeight:600,fontSize:13,color:"#f4f4f5"}}>{n.name||"Unnamed"}</div><div style={{fontSize:11,color:"#71717a"}}>{n.role}</div></div>)}<button onClick={()=>addItem("npcs",{name:"New NPC",role:"",personality:"",goal:"",fear:"",relationship:"",hiddenTension:"",backstory:"",combatStyle:"",fileName:"",fileContent:""})} style={{width:"100%",padding:"8px",borderRadius:10,border:"1px dashed #3f3f46",background:"none",color:"#52525b",fontSize:12,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",gap:6}}><IPlus/> Add NPC</button></>}
-        {sideTab==="timeline"&&<>{data.timeline.slice(-10).reverse().map(t=><div key={t.id} style={{borderRadius:10,border:"1px solid #27272a",background:"#18181b",padding:12,marginBottom:8}}><div style={{fontSize:11,color:"#f97316",marginBottom:2}}>{t.date||"Undated"}</div><div style={{fontSize:12,color:"#d4d4d8"}}>{t.event}</div>{t.consequence&&<div style={{fontSize:11,color:"#71717a",marginTop:4}}>{t.consequence}</div>}</div>)}{data.timeline.length===0&&<div style={{fontSize:12,color:"#52525b",textAlign:"center",padding:16}}>No events logged.</div>}</>}
-        {sideTab==="relationships"&&<>{data.relationships.map(r=><div key={r.id} style={{borderRadius:10,border:"1px solid #27272a",background:"#18181b",padding:12,marginBottom:8}}><div style={{fontSize:12,color:"#f4f4f5",fontWeight:600}}>{r.personA} ↔ {r.personB||"?"}</div><div style={{fontSize:11,color:"#71717a",marginTop:4}}>Trust {r.trust} · Respect {r.respect} · Resentment {r.resentment}</div></div>)}{data.relationships.length===0&&<div style={{fontSize:12,color:"#52525b",textAlign:"center",padding:16}}>No relationships tracked.</div>}</>}
-        {sideTab==="reputation"&&data.reputation.map(r=><div key={r.id} style={{borderRadius:10,border:"1px solid #27272a",background:"#18181b",padding:12,marginBottom:8}}><div style={{fontSize:12,color:"#f4f4f5",fontWeight:600}}>{r.group}</div><div style={{display:"flex",alignItems:"center",gap:8,marginTop:6}}><div style={{flex:1,height:4,borderRadius:2,background:"#27272a"}}><div style={{width:`${r.score}%`,height:"100%",borderRadius:2,background:r.score>60?"#16a34a":r.score>35?"#d97706":"#dc2626"}}/></div><span style={{fontSize:11,color:"#71717a",width:24,textAlign:"right"}}>{r.score}</span></div><div style={{fontSize:11,color:"#71717a",marginTop:4}}>{r.label}</div></div>)}
-        {sideTab==="threads"&&<>{data.threads.map(t=><div key={t.id} style={{borderRadius:10,border:`1px solid ${t.status==="Closed"?"#27272a":"rgba(194,65,12,0.3)"}`,background:"#18181b",padding:12,marginBottom:8,opacity:t.status==="Closed"?0.5:1}}><div style={{fontSize:12,color:"#f4f4f5",fontWeight:600}}>{t.title}</div><div style={{fontSize:11,color:"#71717a",marginTop:2}}>{t.status}</div></div>)}{data.threads.length===0&&<div style={{fontSize:12,color:"#52525b",textAlign:"center",padding:16}}>No threads open.</div>}</>}
+
+        {sideTab==="npcs"&&<>
+          {data.npcs.map(n=><div key={n.id} style={{borderRadius:10,border:"1px solid #27272a",background:"#18181b",padding:12,marginBottom:8}}>
+            <div style={{fontWeight:600,fontSize:13,color:"#f4f4f5"}}>{n.name||"Unnamed"}</div>
+            <div style={{fontSize:11,color:"#71717a"}}>{n.role}</div>
+            {n.currentLocation&&<div style={{fontSize:11,color:"#f97316",marginTop:4}}>📍 {n.currentLocation}</div>}
+          </div>)}
+          <button onClick={()=>addItem("npcs",{name:"New NPC",role:"",personality:"",goal:"",fear:"",relationship:"",hiddenTension:"",backstory:"",combatStyle:"",currentLocation:"",fileName:"",fileContent:""})} style={{width:"100%",padding:"8px",borderRadius:10,border:"1px dashed #3f3f46",background:"none",color:"#52525b",fontSize:12,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",gap:6}}><IPlus/> Add NPC</button>
+        </>}
+
+        {sideTab==="timeline"&&<>
+          {data.timeline.slice(-10).reverse().map(t=><div key={t.id} style={{borderRadius:10,border:"1px solid #27272a",background:"#18181b",padding:12,marginBottom:8}}><div style={{fontSize:11,color:"#f97316",marginBottom:2}}>{t.date||"Undated"}</div><div style={{fontSize:12,color:"#d4d4d8"}}>{t.event}</div>{t.consequence&&<div style={{fontSize:11,color:"#71717a",marginTop:4}}>{t.consequence}</div>}</div>)}
+          {data.timeline.length===0&&<div style={{fontSize:12,color:"#52525b",textAlign:"center",padding:16}}>No events logged.</div>}
+        </>}
+
+        {sideTab==="relationships"&&<>
+          {data.relationships.map(r=><div key={r.id} style={{borderRadius:10,border:"1px solid #27272a",background:"#18181b",padding:12,marginBottom:8}}>
+            <div style={{fontSize:12,color:"#f4f4f5",fontWeight:600}}>{r.personA} ↔ {r.personB||"?"}</div>
+            <div style={{fontSize:11,color:"#71717a",marginTop:4}}>Trust {r.trust} · Attract {r.attraction} · Resent {r.resentment}</div>
+          </div>)}
+          {data.relationships.length===0&&<div style={{fontSize:12,color:"#52525b",textAlign:"center",padding:16}}>No relationships tracked.</div>}
+        </>}
+
+        {sideTab==="reputation"&&data.reputation.map(r=><div key={r.id} style={{borderRadius:10,border:"1px solid #27272a",background:"#18181b",padding:12,marginBottom:8}}>
+          <div style={{fontSize:12,color:"#f4f4f5",fontWeight:600}}>{r.group}</div>
+          <div style={{display:"flex",alignItems:"center",gap:8,marginTop:6}}><div style={{flex:1,height:4,borderRadius:2,background:"#27272a"}}><div style={{width:`${r.score}%`,height:"100%",borderRadius:2,background:r.score>60?"#16a34a":r.score>35?"#d97706":"#dc2626"}}/></div><span style={{fontSize:11,color:"#71717a",width:24,textAlign:"right"}}>{r.score}</span></div>
+          <div style={{fontSize:11,color:"#71717a",marginTop:4}}>{r.label}</div>
+        </div>)}
+
+        {sideTab==="threads"&&<>
+          {data.threads.map(t=><div key={t.id} style={{borderRadius:10,border:`1px solid ${t.status==="Closed"?"#27272a":"rgba(194,65,12,0.3)"}`,background:"#18181b",padding:12,marginBottom:8,opacity:t.status==="Closed"?0.5:1}}><div style={{fontSize:12,color:"#f4f4f5",fontWeight:600}}>{t.title}</div><div style={{fontSize:11,color:"#71717a",marginTop:2}}>{t.status}</div></div>)}
+          {data.threads.length===0&&<div style={{fontSize:12,color:"#52525b",textAlign:"center",padding:16}}>No threads open.</div>}
+        </>}
+
         {sideTab==="locations"&&data.locations.map(l=><div key={l.id} style={{borderRadius:10,border:"1px solid #27272a",background:"#18181b",padding:12,marginBottom:8}}><div style={{fontWeight:600,fontSize:13,color:"#f4f4f5"}}>{l.name}</div><div style={{fontSize:11,color:"#71717a"}}>{l.type}</div></div>)}
+
+        {sideTab==="model"&&<div style={{display:"flex",flexDirection:"column",gap:10}}>
+          <div style={{fontSize:11,color:"#71717a",marginBottom:4}}>Switch AI model. Takes effect on next message.</div>
+          {API_PROVIDERS.map(p=>{const a=api.provider===p.id;return<button key={p.id} onClick={()=>setApi(s=>({...s,provider:p.id}))} style={{textAlign:"left",padding:12,borderRadius:10,border:a?"1px solid #c2410c":"1px solid #3f3f46",background:a?"rgba(154,52,18,0.2)":"#18181b",cursor:"pointer",transition:"all 0.15s"}}>
+            <div style={{fontWeight:600,fontSize:13,color:"#f4f4f5"}}>{p.label}</div>
+            <div style={{fontSize:11,color:"#71717a",marginTop:2}}>{p.desc}</div>
+            {a&&<div style={{fontSize:11,color:"#f97316",marginTop:4,fontWeight:600}}>✓ Active</div>}
+          </button>;})}
+          {api.provider!=="anthropic"&&<div style={{marginTop:4}}>
+            <div style={{fontSize:11,fontWeight:700,color:"#f97316",marginBottom:4,textTransform:"uppercase",letterSpacing:"0.06em"}}>{api.provider==="venice"?"Venice Key":"OpenAI Key"}</div>
+            <input type="password" value={api.apiKey} onChange={e=>setApi(s=>({...s,apiKey:e.target.value}))} placeholder={api.provider==="venice"?"VENICE_INFERENCE_KEY_...":"sk-..."} style={{...IS,fontSize:12}}/>
+          </div>}
+          <div style={{borderTop:"1px solid #27272a",paddingTop:10,marginTop:4}}>
+            <div style={{fontSize:11,color:"#71717a",marginBottom:8}}>Story session</div>
+            <Btn onClick={startNewSession} variant="danger" small>New Session</Btn>
+          </div>
+        </div>}
       </div>}
     </div>
+
+    {/* Chat */}
     <div style={{flex:1,display:"flex",flexDirection:"column",overflow:"hidden"}}>
       <div style={{padding:"12px 20px",borderBottom:"1px solid #27272a",display:"flex",justifyContent:"space-between",alignItems:"center",flexShrink:0}}>
         <div style={{display:"flex",alignItems:"center",gap:10}}><span style={{fontSize:18}}>{theme.emoji}</span><div><div style={{fontWeight:700,fontSize:14,color:"#f4f4f5"}}>{data.world.title}</div><div style={{fontSize:11,color:"#71717a"}}>{theme.label}</div></div></div>
         <div style={{display:"flex",alignItems:"center",gap:10}}>
-          <span style={{fontSize:11,color:"#71717a"}}>{prov?.label}</span><span style={{fontSize:13}}>{mc?.emoji}</span>
+          <span style={{fontSize:11,color:"#71717a"}}>{prov?.label}</span>
+          <span style={{fontSize:13}}>{mc?.emoji}</span>
           {syncing&&<div style={{display:"flex",alignItems:"center",gap:6,fontSize:11,color:"#71717a"}}><ISpinner/>Analyzing...</div>}
           {pending.length>0&&<span style={{padding:"2px 10px",borderRadius:999,background:"rgba(234,179,8,0.2)",border:"1px solid rgba(234,179,8,0.4)",fontSize:11,color:"#fbbf24",fontWeight:700}}>{pending.length} pending</span>}
           <Btn onClick={onExit} variant="outline" small>← Exit</Btn>
@@ -367,18 +473,31 @@ function PlayMode({theme,data,setData,scene,onExit,api}){
   </div>;
 }
 
+// ─── Dashboard ────────────────────────────────────────────────────────────────
 function App(){
-  const [theme,setTheme]=useState(null);
-  const [data,setData]=useState(null);
-  const [scene,setScene]=useState(SCENE_DEFAULT);
-  const [tab,setTab]=useState("scene");
-  const [copied,setCopied]=useState(false);
-  const [playing,setPlaying]=useState(false);
-  const [api,setApi]=useState(DEFAULT_API);
+  const[theme,setTheme]=useState(null);
+  const[data,setData]=useState(null);
+  const[scene,setScene]=useState(SCENE_DEFAULT);
+  const[tab,setTab]=useState("scene");
+  const[copied,setCopied]=useState(false);
+  const[playing,setPlaying]=useState(false);
+  const[api,setApi]=useState(DEFAULT_API);
   const impRef=useRef(null);
 
+  // Load saved world on mount
+  useEffect(()=>{
+    const saved=loadWorld();
+    if(saved?.data&&saved?.themeId){
+      const t=THEMES.find(x=>x.id===saved.themeId);
+      if(t){setTheme(t);setData(saved.data);if(saved.scene)setScene(saved.scene);if(saved.apiProvider)setApi(s=>({...s,provider:saved.apiProvider}));}
+    }
+  },[]);
+
+  // Auto-save world on change
+  useEffect(()=>{if(theme&&data)saveWorld(theme.id,data,scene,api.provider);},[theme,data,scene,api.provider]);
+
   const selTheme=t=>{setTheme(t);setData(makeDefault(t));setScene(SCENE_DEFAULT);setTab("scene");};
-  const chgTheme=()=>{if(confirm("Change theme? This will reset all data.")){setTheme(null);setData(null);setScene(SCENE_DEFAULT);setPlaying(false);}};
+  const chgTheme=()=>{if(confirm("Change theme? This resets all data and clears your saved session.")){clearAll();setTheme(null);setData(null);setScene(SCENE_DEFAULT);setPlaying(false);}};
 
   const sl=data?data.locations.find(l=>l.id===scene.locationId):null;
   const sn=data?data.npcs.filter(n=>scene.npcIds.includes(n.id)):[];
@@ -398,15 +517,16 @@ function App(){
   const cl=theme?(COMBAT_LABEL[theme.id]||"Combat Style"):"Combat Style";
   const tabs=[["scene","Scene"],["world","World"],["player","Player"],["npcs","NPCs"],["locations","Locations"],["relationships","Relationships"],["reputation","Reputation"],["timeline","Timeline"],["threads","Threads"],["story","Story"]];
 
-  if(!theme||!data)return <ThemeScreen onSelect={selTheme}/>;
-  if(playing)return <PlayMode theme={theme} data={data} setData={setData} scene={scene} onExit={()=>setPlaying(false)} api={api}/>;
+  if(!theme||!data)return<ThemeScreen onSelect={selTheme}/>;
+  if(playing)return<PlayMode theme={theme} data={data} setData={setData} scene={scene} onExit={()=>setPlaying(false)} api={api} setApi={setApi}/>;
 
-  return <div style={{minHeight:"100vh",background:"#090909",color:"#f4f4f5",padding:"24px 16px",fontFamily:"system-ui,sans-serif"}}>
+  return<div style={{minHeight:"100vh",background:"#090909",color:"#f4f4f5",padding:"24px 16px",fontFamily:"system-ui,sans-serif"}}>
     <div style={{maxWidth:1200,margin:"0 auto"}}>
+
       <div style={{display:"flex",flexWrap:"wrap",justifyContent:"space-between",alignItems:"flex-end",gap:16,marginBottom:24}}>
         <div>
           <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:6}}>
-            <span style={{padding:"2px 10px",borderRadius:999,background:"rgba(154,52,18,0.35)",border:"1px solid rgba(194,65,12,0.5)",fontSize:11,color:"#fb923c",fontWeight:600}}>v0.7</span>
+            <span style={{padding:"2px 10px",borderRadius:999,background:"rgba(154,52,18,0.35)",border:"1px solid rgba(194,65,12,0.5)",fontSize:11,color:"#fb923c",fontWeight:600}}>v0.8</span>
             <button onClick={chgTheme} style={{display:"flex",alignItems:"center",gap:5,padding:"2px 10px",borderRadius:999,background:"rgba(30,58,138,0.3)",border:"1px solid rgba(59,130,246,0.35)",fontSize:11,color:"#93c5fd",fontWeight:600,cursor:"pointer"}}>{theme.emoji} {theme.label} <span style={{opacity:0.6}}>· change</span></button>
           </div>
           <h1 style={{fontSize:28,fontWeight:900,letterSpacing:"-0.03em",margin:0}}>Living Story Dashboard</h1>
@@ -467,7 +587,7 @@ function App(){
           <SecHdr title="Player Character" subtitle="Define enough to anchor behavior."><IUsers/></SecHdr>
           <div style={{display:"flex",gap:8,flexWrap:"wrap",justifyContent:"flex-end"}}>
             <ImportBtn section="player" themeId={theme.id} api={api} label="From File" onImport={p=>setData(d=>({...d,player:{...d.player,...p,fileName:d.player.fileName,fileContent:d.player.fileContent}}))}/>
-            <Btn onClick={()=>{const p=randPlayer(theme);setData(d=>({...d,player:{...d.player,...p}}));}} variant="dice" small><IDice/> Random</Btn>
+            <Btn onClick={()=>{const p=rPlayer(theme);setData(d=>({...d,player:{...d.player,...p}}));}} variant="dice" small><IDice/> Random</Btn>
           </div>
         </div>
         <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(240px,1fr))",gap:14}}>
@@ -478,14 +598,14 @@ function App(){
         <div style={{marginTop:14}}><FileField label="Reference File" fileName={data.player.fileName||""} onFile={(n,c)=>{sp("fileName",n);sp("fileContent",c);}} onClear={()=>{sp("fileName","");sp("fileContent","");}}/></div>
       </div>}
 
-      {tab==="npcs"&&<NpcEd themeId={theme.id} items={data.npcs} api={api} onAdd={()=>add("npcs",{name:"New NPC",role:"",personality:"",goal:"",fear:"",relationship:"",hiddenTension:"",backstory:"",combatStyle:"",fileName:"",fileContent:""})} onDel={id=>del("npcs",id)} onUpdate={(id,f,v)=>upd("npcs",id,f,v)} onRand={()=>setData(d=>({...d,npcs:[...d.npcs,randNpc(theme)]}))} onImport={item=>imp("npcs",item)}/>}
-      {tab==="locations"&&<ListEd headerIcon={<IMapPin/>} title="Locations" subtitle="Reusable places create continuity." items={data.locations} onAdd={()=>add("locations",{name:"New Location",type:"",description:"",socialRules:"",secrets:"",fileName:"",fileContent:""})} onDel={id=>del("locations",id)} onUpdate={(id,f,v)=>upd("locations",id,f,v)} fields={["name","type","description","socialRules","secrets"]} onRand={()=>setData(d=>({...d,locations:[...d.locations,randLocation(theme)]}))} withFile importSection="location" themeId={theme.id} api={api} onImport={item=>imp("locations",item)}/>}
-      {tab==="relationships"&&<ListEd headerIcon={<IHeart/>} title="Relationships" subtitle="Track trust, resentment, and friction." items={data.relationships} onAdd={()=>add("relationships",{personA:"Player",personB:"",trust:"50",attraction:"0",resentment:"0",respect:"50",notes:"",fileName:"",fileContent:""})} onDel={id=>del("relationships",id)} onUpdate={(id,f,v)=>upd("relationships",id,f,v)} fields={["personA","personB","trust","attraction","resentment","respect","notes"]} onRand={()=>setData(d=>({...d,relationships:[...d.relationships,randRelationship(d)]}))} withFile importSection="relationship" themeId={theme.id} api={api} onImport={item=>imp("relationships",item)}/>}
-      {tab==="reputation"&&<ListEd headerIcon={<IGauge/>} title="Reputation" subtitle="What people think before you walk in." items={data.reputation} onAdd={()=>add("reputation",{group:"",label:"",score:50,notes:"",fileName:"",fileContent:""})} onDel={id=>del("reputation",id)} onUpdate={(id,f,v)=>upd("reputation",id,f,v)} fields={["group","label","score","notes"]} onRand={()=>setData(d=>({...d,reputation:[...d.reputation,randReputation(theme)]}))} withFile importSection="reputation" themeId={theme.id} api={api} onImport={item=>imp("reputation",item)}/>}
+      {tab==="npcs"&&<NpcEd themeId={theme.id} items={data.npcs} api={api} onAdd={()=>add("npcs",{name:"New NPC",role:"",personality:"",goal:"",fear:"",relationship:"",hiddenTension:"",backstory:"",combatStyle:"",currentLocation:"",fileName:"",fileContent:""})} onDel={id=>del("npcs",id)} onUpdate={(id,f,v)=>upd("npcs",id,f,v)} onRand={()=>setData(d=>({...d,npcs:[...d.npcs,rNpc(theme)]}))} onImport={item=>imp("npcs",item)}/>}
+      {tab==="locations"&&<ListEd headerIcon={<IMapPin/>} title="Locations" subtitle="Reusable places create continuity." items={data.locations} onAdd={()=>add("locations",{name:"New Location",type:"",description:"",socialRules:"",secrets:"",fileName:"",fileContent:""})} onDel={id=>del("locations",id)} onUpdate={(id,f,v)=>upd("locations",id,f,v)} fields={["name","type","description","socialRules","secrets"]} onRand={()=>setData(d=>({...d,locations:[...d.locations,rLoc(theme)]}))} withFile importSection="location" themeId={theme.id} api={api} onImport={item=>imp("locations",item)}/>}
+      {tab==="relationships"&&<ListEd headerIcon={<IHeart/>} title="Relationships" subtitle="Track trust, resentment, and friction." items={data.relationships} onAdd={()=>add("relationships",{personA:"Player",personB:"",trust:"50",attraction:"0",resentment:"0",respect:"50",notes:"",fileName:"",fileContent:""})} onDel={id=>del("relationships",id)} onUpdate={(id,f,v)=>upd("relationships",id,f,v)} fields={["personA","personB","trust","attraction","resentment","respect","notes"]} onRand={()=>setData(d=>({...d,relationships:[...d.relationships,rRel(d)]}))} withFile importSection="relationship" themeId={theme.id} api={api} onImport={item=>imp("relationships",item)}/>}
+      {tab==="reputation"&&<ListEd headerIcon={<IGauge/>} title="Reputation" subtitle="What people think before you walk in." items={data.reputation} onAdd={()=>add("reputation",{group:"",label:"",score:50,notes:"",fileName:"",fileContent:""})} onDel={id=>del("reputation",id)} onUpdate={(id,f,v)=>upd("reputation",id,f,v)} fields={["group","label","score","notes"]} onRand={()=>setData(d=>({...d,reputation:[...d.reputation,rRep(theme)]}))} withFile importSection="reputation" themeId={theme.id} api={api} onImport={item=>imp("reputation",item)}/>}
       {tab==="timeline"&&<ListEd headerIcon={<IClock/>} title="Timeline" subtitle="Track what happened and what changed." items={data.timeline} onAdd={()=>add("timeline",{date:"",event:"",consequence:"",affectedPeople:"",fileName:"",fileContent:""})} onDel={id=>del("timeline",id)} onUpdate={(id,f,v)=>upd("timeline",id,f,v)} fields={["date","event","consequence","affectedPeople"]} withFile importSection="timeline" themeId={theme.id} api={api} onImport={item=>imp("timeline",item)}/>}
       {tab==="threads"&&<div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(340px,1fr))",gap:16}}>
-        <ListEd headerIcon={<IGit/>} title="Story Threads" subtitle="Open loops that keep the world moving." items={data.threads} onAdd={()=>add("threads",{title:"New Thread",description:"",stakes:"",status:"Open",fileName:"",fileContent:""})} onDel={id=>del("threads",id)} onUpdate={(id,f,v)=>upd("threads",id,f,v)} fields={["title","description","stakes","status"]} onRand={()=>setData(d=>({...d,threads:[...d.threads,randThread(theme)]}))} withFile importSection="thread" themeId={theme.id} api={api} onImport={item=>imp("threads",item)}/>
-        <ListEd headerIcon={<ILock/>} title="Secrets" subtitle="Hidden information creates pressure." items={data.secrets} onAdd={()=>add("secrets",{title:"New Secret",description:"",knownBy:"",revealed:"No"})} onDel={id=>del("secrets",id)} onUpdate={(id,f,v)=>upd("secrets",id,f,v)} fields={["title","description","knownBy","revealed"]} onRand={()=>setData(d=>({...d,secrets:[...d.secrets,randSecret(theme)]}))} importSection="secret" themeId={theme.id} api={api} onImport={item=>imp("secrets",item)}/>
+        <ListEd headerIcon={<IGit/>} title="Story Threads" subtitle="Open loops that keep the world moving." items={data.threads} onAdd={()=>add("threads",{title:"New Thread",description:"",stakes:"",status:"Open",fileName:"",fileContent:""})} onDel={id=>del("threads",id)} onUpdate={(id,f,v)=>upd("threads",id,f,v)} fields={["title","description","stakes","status"]} onRand={()=>setData(d=>({...d,threads:[...d.threads,rThread(theme)]}))} withFile importSection="thread" themeId={theme.id} api={api} onImport={item=>imp("threads",item)}/>
+        <ListEd headerIcon={<ILock/>} title="Secrets" subtitle="Hidden information creates pressure." items={data.secrets} onAdd={()=>add("secrets",{title:"New Secret",description:"",knownBy:"",revealed:"No"})} onDel={id=>del("secrets",id)} onUpdate={(id,f,v)=>upd("secrets",id,f,v)} fields={["title","description","knownBy","revealed"]} onRand={()=>setData(d=>({...d,secrets:[...d.secrets,rSecret(theme)]}))} importSection="secret" themeId={theme.id} api={api} onImport={item=>imp("secrets",item)}/>
       </div>}
 
       {tab==="story"&&<div style={{display:"flex",flexDirection:"column",gap:16}}>
@@ -503,7 +623,7 @@ function App(){
             <input type="password" value={api.apiKey} onChange={e=>setApi(s=>({...s,apiKey:e.target.value}))} placeholder={api.provider==="venice"?"VENICE_INFERENCE_KEY_...":"sk-..."} style={IS}/>
             <div style={{fontSize:11,color:"#52525b",marginTop:6}}>Stored in memory only. Cleared when you close the tab.</div>
           </div>}
-          {api.provider==="anthropic"&&<div style={{fontSize:12,color:"#71717a",padding:"10px 14px",borderRadius:10,background:"rgba(9,9,11,0.4)",border:"1px solid #27272a"}}>Using built-in Anthropic API. Note: file imports require Venice or OpenAI on deployed sites due to browser security restrictions.</div>}
+          {api.provider==="anthropic"&&<div style={{fontSize:12,color:"#71717a",padding:"10px 14px",borderRadius:10,background:"rgba(9,9,11,0.4)",border:"1px solid #27272a"}}>Using built-in Anthropic API. Note: file imports require Venice or OpenAI on deployed sites due to browser CORS restrictions.</div>}
         </div>
         <div style={{borderRadius:16,background:"rgba(24,24,27,0.8)",border:"1px solid #3f3f46",padding:20}}>
           <SecHdr title="Content Level" subtitle="Controls how much detail and intensity the AI shows during play."><IShield/></SecHdr>
