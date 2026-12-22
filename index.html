@@ -59,7 +59,7 @@ const clearAll=()=>{try{localStorage.removeItem(SK_WORLD);localStorage.removeIte
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 const COMBAT_LABEL={fable:"Combat Style",masseffect:"Combat & Tactics",cyberpunk:"Combat Style",reality:"Conflict Style",witcher:"Combat Style",rdr:"Fighting Style",lastofus:"Survival Combat",disco:"Confrontation Style",custom:"Conflict Style"};
-const API_PROVIDERS=[{id:"anthropic",label:"Claude (Anthropic)",desc:"Best instruction following. Keeps NPCs independent."},{id:"venice",label:"Venice AI",desc:"No content filtering. Full creative range."},{id:"openai",label:"OpenAI (GPT-4o)",desc:"Cinematic and fast."}];
+const API_PROVIDERS=[{id:"anthropic",label:"Claude (Anthropic)",desc:"Best instruction following. Keeps NPCs independent."},{id:"venice",label:"Venice AI",desc:"No content filtering. Full creative range."},{id:"openai",label:"OpenAI (GPT-6 Luna)",desc:"Cinematic and fast."}];
 const MODERATION_LEVELS=[{id:"safe",label:"Safe",emoji:"🟢",desc:"Consequences implied, violence off-screen."},{id:"moderate",label:"Moderate",emoji:"🟡",desc:"Intensity shown directly. Nothing graphic."},{id:"mature",label:"Mature",emoji:"🔴",desc:"Full detail, no softening."}];
 const MODERATION_PROMPTS={safe:"Content level: SAFE. Keep all violence and intimacy off-screen. Consequences implied.",moderate:"Content level: MODERATE. Show tension and consequence directly but avoid graphic detail.",mature:"Content level: MATURE. No softening. Show violence, loss, and consequences with full weight."};
 const SCENE_DEFAULT={locationId:"",npcIds:[],mood:"Neutral",pressure:"",objective:"",recentContext:"",outputStyle:"2-3 paragraphs, immersive, grounded, no forced outcomes"};
@@ -109,9 +109,9 @@ async function callAI(messages,system="",api={},maxTokens=1000){
     const d=await r.json();if(d.error)throw new Error(d.error.message);return d.content?.[0]?.text||"";
   }
   const ep=provider==="venice"?"https://api.venice.ai/api/v1/chat/completions":"https://api.openai.com/v1/chat/completions";
-  const mo=provider==="venice"?"venice-uncensored":"gpt-4o";
+  const mo=provider==="venice"?"venice-uncensored":"gpt-6-luna";
   const msgs=system?[{role:"system",content:system},...messages]:messages;
-  const r=await fetch(ep,{method:"POST",headers:{"Content-Type":"application/json","Authorization":`Bearer ${apiKey}`},body:JSON.stringify({model:mo,messages:msgs,max_tokens:maxTokens})});
+  const r=await fetch(ep,{method:"POST",headers:{"Content-Type":"application/json","Authorization":`Bearer ${apiKey}`},body:JSON.stringify({model:mo,messages:msgs,...(provider==="venice"?{max_tokens:maxTokens}:{reasoning_effort:"none",max_completion_tokens:maxTokens})})});
   const d=await r.json();if(d.error)throw new Error(d.error.message||JSON.stringify(d.error));return d.choices?.[0]?.message?.content||"";
 }
 
